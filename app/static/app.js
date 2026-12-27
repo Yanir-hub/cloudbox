@@ -62,7 +62,7 @@
       $("account-email").title = state.user.email;
       $("account-avatar").textContent = state.user.email.slice(0, 1).toUpperCase();
       $("upload-limit").textContent = `Up to ${bytes(state.config.max_file_size_bytes || 20 * 1024 * 1024)} per file`;
-      $("storage-mode-label").textContent = state.config.storage_backend === "s3" ? "Private cloud storage" : "Local development storage";
+      $("storage-mode-label").textContent = state.config.storage_backend === "local" ? "Local development storage" : "Private cloud storage";
     } else {
       state.loadSequence += 1;
       state.files = [];
