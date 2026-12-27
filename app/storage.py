@@ -280,9 +280,13 @@ class S3Storage:
             raise StorageError("The S3 object could not be deleted.") from exc
 
 
-def make_storage(settings: Any) -> LocalStorage | S3Storage:
+def make_storage(settings: Any):
     if settings.storage_backend == "local":
         return LocalStorage(settings)
     if settings.storage_backend == "s3":
         return S3Storage(settings)
+    if settings.storage_backend == "neon":
+        from app.neon_storage import NeonStorage
+
+        return NeonStorage(settings)
     raise StorageError("Unsupported storage backend.")

@@ -1,10 +1,12 @@
-# Paid resources. Review the current Render and AWS prices before creating them.
-# S3 configuration and narrowly scoped AWS credentials are provided separately.
+# Free interview demo: Render web service + external Neon Free database/storage.
+# No Render database, paid disk, or AWS account is provisioned by this Blueprint.
+# Keep the Render workspace free, without a payment method, and its build spend
+# limit at $0. See docs/free-deployment.md for account-level usage limits.
 services:
   - type: web
     name: cloudbox
     runtime: docker
-    plan: 0.5c-512mb
+    plan: free
     region: frankfurt
     numInstances: 1
     healthCheckPath: /health/ready
@@ -15,11 +17,9 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: cloudbox-db
-          property: connectionString
+        sync: false
       - key: STORAGE_BACKEND
-        value: s3
+        value: neon
       - key: COOKIE_SECURE
         value: "true"
       - key: ALLOWED_HOSTS
@@ -28,23 +28,17 @@ services:
         sync: false
       - key: S3_BUCKET
         sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
       - key: MAX_FILE_SIZE_BYTES
-        value: "20971520"
+        value: "2097152"
       - key: MAX_FILES_PER_USER
-        value: "1000"
+        value: "20"
+      - key: MAX_USERS
+        value: "20"
       - key: ALLOW_REGISTRATION
         value: "true"
-
-databases:
-  - name: cloudbox-db
-    plan: 0.1c-256mb
-    region: frankfurt
-    postgresMajorVersion: "16"
-    databaseName: cloudbox
-    user: cloudbox
-    diskSizeGB: 1
-    ipAllowList: []

@@ -237,14 +237,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         auth_rate_limit(request)
         if not settings.allow_registration:
             fail(403, "registration_disabled", "Registration is currently disabled.")
-        user = User(email=str(data.email), password_hash=password_hasher.hash(data.password))
-        db.add(user)
-        try:
-            db.flush()
-        except IntegrityError:
-            db.rollback()
-            fail(409, "email_unavailable", "That email is already registered. Try signing in.")
-        return open_session(request, db, user)
+        with app.state.file_lock:
+            if settings.max_users:
+                if db.get_bind().dialect.name == "postgresql":
+                    # Serialize capped signups across processes until session creation commits.
+                    db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))
+                count = db.scalar(select(func.count()).select_from(User))
+                if count >= settings.max_users:
+                    fail(
+                        403,
+                        "registration_full",
+                        "This interview demo has reached its account limit. "
+                        "Please sign in with an existing account.",
+                    )
+            user = User(email=str(data.email), password_hash=password_hasher.hash(data.password))
+            db.add(user)
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                fail(409, "email_unavailable", "That email is already registered. Try signing in.")
+            return open_session(request, db, user)
 
     @app.post("/api/auth/login", tags=["Authentication"])
     def login(
@@ -402,6 +415,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if stored.size_bytes != file.size_bytes:
                 fail(
                     409, "upload_size_mismatch", "The stored file does not match its declared size."
+                )
+            if settings.storage_backend == "neon":
+                # Neon has no immutable S3 versions. Copy to a server-only final
+                # key so a still-valid staging upload cannot replace a READY file.
+                stored = app.state.storage.promote(
+                    file.storage_key, file.size_bytes, file.content_type
                 )
             file.version_id = stored.version_id
             file.status = "READY"

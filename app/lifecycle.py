@@ -20,7 +20,10 @@ def finish_deletion(db, storage, settings, file: FileRecord) -> bool:
         return False
     cutoff = file.upload_expires_at + timedelta(seconds=settings.upload_grace_seconds)
     if settings.storage_backend == "local" or now() >= cutoff:
-        if settings.storage_backend == "s3" and db.get(DeletedObject, file.storage_key) is None:
+        if (
+            settings.storage_backend in {"s3", "neon"}
+            and db.get(DeletedObject, file.storage_key) is None
+        ):
             db.add(DeletedObject(storage_key=file.storage_key))
         db.delete(file)
         db.commit()
@@ -79,7 +82,7 @@ def cleanup_once(app) -> dict:
             db.rollback()
         db.execute(delete(LoginSession).where(LoginSession.expires_at < now()))
         db.commit()
-        if settings.storage_backend == "s3":
+        if settings.storage_backend in {"s3", "neon"}:
             # Keep tombstones indefinitely. A rotating bounded batch eventually
             # catches in-flight POSTs that complete after the normal grace window.
             tombstones = db.scalars(

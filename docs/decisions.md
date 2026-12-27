@@ -8,7 +8,7 @@
 
 **Tradeoff:** Modules deploy and scale together. A dedicated worker becomes useful if cleanup or file processing grows independently of API traffic.
 
-## 2. PostgreSQL for metadata; S3 for bytes
+## 2. PostgreSQL for metadata; object storage for bytes
 
 **Decision:** Store file ownership, names, sizes, status, and object references in SQL. Store contents in a private object-storage bucket.
 
@@ -32,6 +32,8 @@
 
 **Tradeoff:** Extra versions consume storage, and deletion must remove all versions for the exact key. Automatic expiry of noncurrent versions can break ready file references, so lifecycle rules require care.
 
+**Neon alternative:** The free demo's storage provider does not enforce versioning. That adapter promotes an accepted staging upload to a separate server-written ready key and downloads that copy. Repeated completion reuses the ready key. Keeping the staging copy until deletion can double storage use, but replaying browser authorization cannot overwrite the download copy. [Neon compatibility](https://neon.com/docs/storage/s3-compatibility)
+
 ## 5. Cookie sessions
 
 **Decision:** Use a signed, HTTP-only cookie, SQL session records, expiry, and CSRF tokens for browser requests.
@@ -42,11 +44,11 @@
 
 ## 6. Easy local setup and managed deployment
 
-**Decision:** Provide SQLite/filesystem mode for first run, PostgreSQL in Compose, and Render/PostgreSQL/S3 for deployment.
+**Decision:** Provide SQLite/filesystem mode for first run, PostgreSQL in Compose, and Render Free with Neon Free PostgreSQL/Object Storage for the interview demo. Keep AWS S3 as an alternative adapter.
 
-**Reason:** Reviewers can run the project without Docker or cloud accounts, while the deployed design demonstrates cloud storage and managed database use.
+**Reason:** Reviewers can run the project without Docker or cloud accounts. The hosted demo keeps data outside the web server's temporary filesystem and respects a free-tier budget.
 
-**Tradeoff:** SQLite does not reproduce PostgreSQL's concurrency semantics, so CI also runs on PostgreSQL. Two cloud providers add network and credential configuration. An AWS ECS/RDS migration would be a useful extension if infrastructure becomes a main learning goal.
+**Tradeoff:** SQLite does not reproduce PostgreSQL's concurrency semantics, so CI also runs on PostgreSQL. Free compute can sleep and resource limits can interrupt the demo. Two providers add network and credential configuration. An AWS ECS/RDS migration would be a useful extension if infrastructure becomes a main learning goal.
 
 ## 7. Retry deletion rather than hide failure
 

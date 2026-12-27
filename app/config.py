@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production", "test"] = "development"
     secret_key: str = "development-only-change-this-before-deploying"
     database_url: str = "sqlite:///./data/cloudbox.db"
-    storage_backend: Literal["local", "s3"] = "local"
+    storage_backend: Literal["local", "s3", "neon"] = "local"
     local_storage_path: Path = Path("data/objects")
     cookie_secure: bool = False
     allowed_hosts: str = "localhost,127.0.0.1,testserver"
@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     public_base_url: str | None = None
     max_file_size_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
     max_files_per_user: int = Field(default=1000, ge=1)
+    max_users: int = Field(default=0, ge=0)
     upload_ttl_seconds: int = Field(default=300, ge=10, le=3600)
     download_ttl_seconds: int = Field(default=60, ge=10, le=600)
     upload_grace_seconds: int = Field(default=120, ge=0)
@@ -53,8 +54,10 @@ class Settings(BaseSettings):
             self.database_url = self.database_url.replace(
                 "postgresql://", "postgresql+psycopg://", 1
             )
-        if self.storage_backend == "s3" and not self.s3_bucket:
-            raise ValueError("S3_BUCKET is required for S3 storage")
+        if self.storage_backend in {"s3", "neon"} and not self.s3_bucket:
+            raise ValueError("S3_BUCKET is required for cloud storage")
+        if self.storage_backend == "neon" and not self.s3_endpoint_url:
+            raise ValueError("S3_ENDPOINT_URL is required for Neon storage")
         if self.app_env == "production":
             if len(self.secret_key) < 32 or self.secret_key.startswith("development-"):
                 raise ValueError(
@@ -64,8 +67,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires COOKIE_SECURE=true and HTTPS")
             if not self.database_url.startswith("postgresql+psycopg://"):
                 raise ValueError("Production requires PostgreSQL")
-            if self.storage_backend != "s3":
-                raise ValueError("Production requires S3 storage")
+            if self.storage_backend not in {"s3", "neon"}:
+                raise ValueError("Production requires S3 storage or Neon object storage")
             if not self.public_base_url and not self.render_external_hostname:
                 raise ValueError("Production requires PUBLIC_BASE_URL or RENDER_EXTERNAL_HOSTNAME")
             if self.public_base_url and not self.public_base_url.startswith("https://"):

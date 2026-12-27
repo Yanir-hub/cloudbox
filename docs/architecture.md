@@ -6,13 +6,13 @@ CloudBox separates file metadata from file contents. SQL owns users, sessions, o
 flowchart LR
     Browser[Browser dashboard] -->|same-origin JSON + session cookie| API[FastAPI application]
     API --> DB[(PostgreSQL)]
-    API -->|authorize / inspect / delete| S3[(Private versioned S3)]
-    Browser -->|temporary upload form / download URL| S3
+    API -->|authorize / inspect / delete| Storage[(Private object storage)]
+    Browser -->|temporary upload form / download URL| Storage
     Cleanup[Periodic cleanup] --> DB
-    Cleanup --> S3
+    Cleanup --> Storage
 ```
 
-For the quickest local setup, SQLite replaces PostgreSQL and the filesystem adapter replaces S3. The browser sends local file bytes through an authenticated endpoint. This is a development convenience; production configuration requires PostgreSQL and S3.
+The free hosted demo uses Neon PostgreSQL and private Neon Object Storage with Render Free compute. AWS S3 is an alternative storage adapter. For the quickest local setup, SQLite and the filesystem adapter replace the cloud services, and the browser sends file bytes through an authenticated endpoint. Production requires PostgreSQL and cloud storage.
 
 ## Boundaries
 
@@ -73,18 +73,22 @@ stateDiagram-v2
 1. The API checks the authenticated user, validates the requested name and size, and creates a `PENDING` row with an expiry.
 2. With S3, it signs a POST policy for the exact key and size. No persistent AWS credentials reach the browser.
 3. The browser uploads the bytes, then calls the completion endpoint.
-4. The API reads object metadata and compares the actual size. In S3 mode it records the object's `VersionId` before marking the row `READY`.
+4. The API reads object metadata and compares the actual size. In AWS S3 mode it records the object's `VersionId`. In Neon mode it promotes a server-side snapshot to a separate ready key. It then marks the row `READY`.
 5. A duplicate completion request for a ready file returns the existing result. An unfinished or expired upload cannot become a downloadable file.
 
 The database and S3 do not share a transaction. If upload succeeds but completion fails, the client can retry completion while its upload is valid. If the client disappears, cleanup eventually removes the pending object and row.
 
 S3 authorizations can be replayed until expiry. Version-pinned downloads keep serving the version accepted during completion, even if another object version is uploaded with the same authorization later. Do not configure a blanket noncurrent-version expiry rule that could remove a version referenced by a ready row.
 
+Neon's S3-compatible API does not enforce versioning. Its adapter signs uploads only for the staging key and copies a verified snapshot to `ready/{storage_key}` with server credentials. Downloads use that separate key, which has no browser upload authorization. If a previous promotion succeeded but its SQL commit failed, a retry reuses the existing ready copy. The staging copy remains until deletion, trading up to twice the displayed storage for a simple, stable completion path. [Neon compatibility](https://neon.com/docs/storage/s3-compatibility)
+
 ## Deletion and cleanup
 
 A deletion first changes SQL state to `DELETING`, blocking future downloads and finalization. The application removes the storage object before removing the file row. If storage fails, the row remains available to cleanup for retry. Repeated deletion is safe.
 
 S3 deletion enumerates versions and delete markers for the exact generated key. A prefix match alone must never authorize deleting a neighboring object. After upload expiry plus the configured grace period, final deletion atomically records a durable `deleted_objects` tombstone and removes the file row. An S3 upload accepted before authorization expired can still finish later, so grace alone cannot guarantee that no bytes will reappear.
+
+Neon deletion removes both the staging and ready keys. It uses the same durable cleanup intent because a late signed upload can recreate a staging object after initial deletion.
 
 Every cleanup sweep also revisits up to 100 tombstones, oldest checked first, and removes all versions for those exact keys again. Tombstones remain indefinitely so a late upload retains a reconciliation reference after its visible file row is gone. A failed cleanup run delays removal; the guarantee depends on cleanup continuing to operate. Bounded batches limit work per sweep, while a large backlog increases how long each key waits between checks.
 
@@ -103,8 +107,10 @@ Downloads are attachments using an inert content type. User filenames are safely
 - `/health/live` checks that the process is responding.
 - `/health/ready` checks database connectivity; startup checks the required storage configuration.
 - Request IDs connect browser errors to structured server logs.
-- File size and file count are bounded by configuration.
+- File size, file count, and optional account count are bounded by configuration. The free Blueprint uses 2 MiB, 20 files per account, and 20 accounts.
 - The single-service deployment has no high-availability guarantee.
 - Offset pagination and filename filtering are suitable for the bounded demo dataset; cursor pagination and tuned search indexes are natural future changes.
 
 Local filesystem mode is intended for one process. PostgreSQL row locks provide the production coordination boundary. Before scaling the web service horizontally, move rate limiting and cleanup scheduling to shared infrastructure and load-test the flows that hold database locks around storage operations.
+
+The free web service can sleep when idle. PostgreSQL and object contents stay in Neon, but cleanup pauses until the application wakes. The demo is designed for a small interview dataset and the providers' free limits, rather than an availability guarantee.
