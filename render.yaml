@@ -1,0 +1,50 @@
+# Paid resources. Review the current Render and AWS prices before creating them.
+# S3 configuration and narrowly scoped AWS credentials are provided separately.
+services:
+  - type: web
+    name: cloudbox
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    numInstances: 1
+    healthCheckPath: /health/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cloudbox-db
+          property: connectionString
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: ALLOWED_HOSTS
+        value: localhost,127.0.0.1
+      - key: AWS_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: MAX_FILE_SIZE_BYTES
+        value: "20971520"
+      - key: MAX_FILES_PER_USER
+        value: "1000"
+      - key: ALLOW_REGISTRATION
+        value: "true"
+
+databases:
+  - name: cloudbox-db
+    plan: 0.1c-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"
+    databaseName: cloudbox
+    user: cloudbox
+    diskSizeGB: 1
+    ipAllowList: []

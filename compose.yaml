@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cloudbox
+      POSTGRES_USER: cloudbox
+      POSTGRES_PASSWORD: cloudbox-development-only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudbox -d cloudbox"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      APP_ENV: development
+      SECRET_KEY: cloudbox-compose-development-secret-change-before-deploying
+      DATABASE_URL: postgresql+psycopg://cloudbox:cloudbox-development-only@db:5432/cloudbox
+      STORAGE_BACKEND: local
+      LOCAL_STORAGE_PATH: /app/data/objects
+      COOKIE_SECURE: "false"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+    volumes:
+      - file-data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  file-data:
