@@ -1,6 +1,8 @@
 # CloudBox ☁️
 
-[Source on GitHub](https://github.com/Yanir-hub/cloudbox) · [Deploy the free demo](https://render.com/deploy?repo=https://github.com/Yanir-hub/cloudbox)
+**[Open the live demo](https://cloudbox-cart.onrender.com)** · [Live API docs](https://cloudbox-cart.onrender.com/docs) · [Source on GitHub](https://github.com/Yanir-hub/cloudbox) · [Deploy your own free copy](https://render.com/deploy?repo=https://github.com/Yanir-hub/cloudbox)
+
+The demo runs on free hosting. If it has been idle, allow about a minute for the first page to load, then create an account to try it.
 
 A cloud file-storage application built to demonstrate backend engineering: ownership checks, database design, direct S3 uploads, failure recovery, automated tests, and deployment.
 
@@ -168,7 +170,7 @@ Use a Render workspace without a payment method and set its build spend limit to
 
 The demo limits registration to 20 accounts and uploads to 20 files per account, 2 MiB per file. Neon keeps a staging copy plus a stable download copy, so the active dataset can use roughly 1.6 GiB. Provider quotas, compute, transfer, and cleanup still have separate limits. Existing local demo accounts are not copied to the hosted database.
 
-Render sleeps after 15 idle minutes; reopening can take about a minute. Open the demo before the interview. The Docker startup command applies migrations, and Render waits for passing GitHub checks before automatic updates. A live URL should be added here only after deployment and transfer checks succeed.
+Render sleeps after 15 idle minutes; reopening can take about a minute. Open the demo before the interview. The Docker startup command applies migrations, and Render waits for passing GitHub checks before automatic updates.
 
 For an AWS deployment, use `STORAGE_BACKEND=s3` and follow [S3 setup](docs/s3-setup.md). That route can incur AWS and hosting charges and is outside the free demo configuration.
 
